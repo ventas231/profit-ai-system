@@ -231,8 +231,11 @@
         return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return hoja("registro", pendiente); });
       }).then(function (respuesta) {
         if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
+        // Lead de Meta solo para correos nuevos en la hoja (corrección 2026-12-08): si la hoja dice nuevo:false
+        // (el correo ya estaba, p. ej. se registró antes desde otro celular o navegador) no se cuenta otro Lead.
         var enLista = ("|" + ls.get("leads") + "|").indexOf("|" + pendiente + "|") >= 0;
-        if (!enLista) { meta("Lead", { content_name: "Diagnóstico de Rentabilidad" }); marcarLead(pendiente); }
+        if (!enLista && respuesta && respuesta.nuevo !== false) meta("Lead", { content_name: "Diagnóstico de Rentabilidad" });
+        if (!enLista) marcarLead(pendiente);
         if (respuesta && respuesta.ok && respuesta.nuevo !== false && !oaiYaEnviado(pendiente)) {
           if (oai("measure", "lead_created", { type: "customer_action" })) oaiMarcar(pendiente);   // si el píxel falló no se marca como medido
         }
