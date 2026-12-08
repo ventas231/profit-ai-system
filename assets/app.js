@@ -26,7 +26,7 @@
   var valorPago = parseFloat(C.MONTO_PAGO) || 0;
   // Meta Pixel: eventos de conversión (si el píxel cargó)
   // La copia de servidor la hace "API de conversiones con Meta" y Meta ya la deduplica (100% con identificador de evento).
-  var meta = function (ev, datos, opciones) { try { if (window.fbq) fbq("track", ev, datos || {}, opciones || {}); } catch (e) {} };
+  var meta = function (ev, datos, opciones) { try { if (window.fbq && !window.PAIS_PRUEBA) fbq("track", ev, datos || {}, opciones || {}); } catch (e) {} };
   if (pagina === "sistema") meta("ViewContent", { content_name: "Niveles Profit AI System" });
   if (pagina === "pago") meta("InitiateCheckout", { value: valorPago, currency: "USD", content_name: C.PRODUCTO_PAGO });
   if (pagina === "gracias") { var ped = new URLSearchParams(location.search).get("pedido"); if (ped) meta("Purchase", { value: valorPago, currency: "USD", content_name: C.PRODUCTO_PAGO }, { eventID: ped }); }
@@ -40,7 +40,7 @@
   // ChatGPT Ads: "lead_created" solo cuando la hoja confirmó que guardó el correo y solo para registros nuevos.
   // Si la hoja dice nuevo:false (el correo ya existía), no se manda. Si no lo dice, se evita repetir por navegador.
   // oai() devuelve true solo si el píxel existe y la llamada no lanzó error (antes las excepciones se ocultaban y se marcaba igual).
-  var oai = function () { try { if (!window.oaiq) return false; window.oaiq.apply(window, arguments); return true; } catch (e) { return false; } };
+  var oai = function () { try { if (!window.oaiq || window.PAIS_PRUEBA) return false; window.oaiq.apply(window, arguments); return true; } catch (e) { return false; } };
   var oaiYaEnviado = function (email) { return ("|" + ls.get("oai_leads") + "|").indexOf("|" + email + "|") >= 0; };
   var oaiMarcar = function (email) { var l = ls.get("oai_leads"); ls.set("oai_leads", l ? l + "|" + email : email); };
   // Parámetros de atribución que viajan al siguiente paso (UTM, oppref de ChatGPT, fbclid, gclid).
@@ -231,8 +231,11 @@
         return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return hoja("registro", pendiente); });
       }).then(function (respuesta) {
         if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
+        // Lead de Meta solo para correos nuevos en la hoja (corrección 2026-12-08): si la hoja dice nuevo:false
+        // (el correo ya estaba, p. ej. se registró antes desde otro celular o navegador) no se cuenta otro Lead.
         var enLista = ("|" + ls.get("leads") + "|").indexOf("|" + pendiente + "|") >= 0;
-        if (!enLista) { meta("Lead", { content_name: "Diagnóstico de Rentabilidad" }); marcarLead(pendiente); }
+        if (!enLista && respuesta && respuesta.nuevo !== false) meta("Lead", { content_name: "Diagnóstico de Rentabilidad" });
+        if (!enLista) marcarLead(pendiente);
         if (respuesta && respuesta.ok && respuesta.nuevo !== false && !oaiYaEnviado(pendiente)) {
           if (oai("measure", "lead_created", { type: "customer_action" })) oaiMarcar(pendiente);   // si el píxel falló no se marca como medido
         }

@@ -18,8 +18,10 @@ n.queue=[];t=b.createElement(e);t.async=!0;
 t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window, document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '1524049399397099');
-fbq('track', 'PageView');
+// Modo prueba: ?prueba=1 apaga el píxel de Meta y ChatGPT Ads en este navegador; ?prueba=0 lo vuelve a prender.
+window.PAIS_PRUEBA=(function(){try{var m=location.search.match(/[?&]prueba=(1|0)(&|$)/);if(m){if(m[1]==='1')localStorage.setItem('pais_prueba','1');else localStorage.removeItem('pais_prueba');}return localStorage.getItem('pais_prueba')==='1';}catch(e){return false;}})();
+if(!window.PAIS_PRUEBA){fbq('init', '1524049399397099');
+fbq('track', 'PageView');}
 </script>
 <noscript><img height="1" width="1" style="display:none"
 src="https://www.facebook.com/tr?id=1524049399397099&ev=PageView&noscript=1"
@@ -28,7 +30,7 @@ src="https://www.facebook.com/tr?id=1524049399397099&ev=PageView&noscript=1"
 <!-- Vigía de envío de ChatGPT Ads: anota solo las solicitudes a openai.com cuyo contenido trae "lead_created" (no manda nada) -->
 <script>!function(w){var R=/^https:\/\/([a-z0-9-]+\.)*openai\.com\//,L="lead_created",E=w.__oaiEnvios=[];function reg(u,b,via){var e=null;try{if(!R.test(String(u&&u.url||u)))return null;var c=function(t){if(e||typeof t!=="string"||t.indexOf(L)<0)return;e={via:via,t:Date.now(),estado:null};E.push(e);try{w.dispatchEvent(new CustomEvent("oai-lead-solicitud",{detail:e}))}catch(x){}};if(typeof b==="string")c(b);else if(b instanceof URLSearchParams)c(b.toString());else if(b&&typeof b.text==="function")b.text().then(c,function(){});}catch(x){}return function(s){if(e){e.estado=s;try{w.dispatchEvent(new CustomEvent("oai-lead-respuesta",{detail:e}))}catch(x){}}}}var f=w.fetch;if(f)w.fetch=function(i,o){var r=reg(i,o&&o.body,"fetch");var p=f.apply(this,arguments);if(r)p.then(function(x){r(x.status||"opaca")},function(){r("error")});return p};var n=w.navigator;if(n&&n.sendBeacon){var sb=n.sendBeacon.bind(n);n.sendBeacon=function(u,d){var r=reg(u,d,"beacon");var ok=sb(u,d);if(r)r(ok?"en cola":"rechazada");return ok}}var X=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(X){var op=X.open,se=X.send;X.open=function(m,u){this.__oaiU=u;return op.apply(this,arguments)};X.send=function(b){var r=reg(this.__oaiU,b,"xhr"),x=this;if(r)x.addEventListener("loadend",function(){r(x.status||"error")});return se.apply(this,arguments)}}}(window);</script>
 <!-- ChatGPT Ads (OpenAI) Pixel: debug solo con ?oai_debug=1 en la URL -->
-<script>!function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f)}(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");oaiq("init",{pixelId:"CTZKDrCM46o4jcM1QPURTB",debug:/[?&]oai_debug=1(&|$)/.test(location.search)});</script>
+<script>!function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f)}(window,document,"script","https://bzrcdn.openai.com/sdk/oaiq.min.js");if(!window.PAIS_PRUEBA)oaiq("init",{pixelId:"CTZKDrCM46o4jcM1QPURTB",debug:/[?&]oai_debug=1(&|$)/.test(location.search)});</script>
 <!-- End ChatGPT Ads Pixel -->
 </head>
 <body data-pagina="aviso">
@@ -68,6 +70,6 @@ src="https://www.facebook.com/tr?id=1524049399397099&ev=PageView&noscript=1"
   <svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg><span>WhatsApp</span>
 </a>
 <script src="assets/config.js?v=20261203e"></script>
-<script src="assets/app.js?v=20261203b"></script>
+<script src="assets/app.js?v=20261208a"></script>
 </body>
 </html>
