@@ -73,9 +73,15 @@ src="https://www.facebook.com/tr?id=1524049399397099&ev=PageView&noscript=1"
   <aside class="card pago-promo" style="gap:16px">
     <span class="eyebrow">Tu pedido</span>
     <div class="price" style="border-top:0;padding-top:0"><span data-cfg="PRODUCTO_PAGO" style="font-size:14px;color:var(--fg)"></span><strong data-cfg="PRECIO_PAGO">US$497</strong><span>USD · pago único · cobro en dólares</span></div>
-    <p class="aviso-correo">📩 Al pagar, tu acceso te llega en minutos <b id="correo-destino">al correo que pusiste al registrarte</b>: tus agentes en la plataforma.</p>
+    <p class="aviso-correo">📩 Al pagar, tu acceso te llega en minutos <b id="correo-destino">al correo que confirmes abajo</b>: tus agentes en la plataforma.</p>
+    <form id="correo-pago-form" style="display:grid;gap:12px">
+      <label for="correo-pago">Correo para recibir tu acceso</label>
+      <input id="correo-pago" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="tu@correo.com" style="width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1px solid #777">
+      <button class="btn btn-glow" type="submit">Confirmar correo y continuar</button>
+    </form>
     <div id="paypal-n1" style="min-height:48px"></div>
-    <p id="pago-aviso" class="muted" style="font-size:14px" hidden></p>
+    <p id="pago-aviso" role="status" aria-live="polite" class="muted" style="font-size:14px" hidden></p>
+    <button id="reintentar-acceso" class="btn" type="button" hidden>Verificar mi pago y acceso</button>
     <p class="payalt">Pago seguro con PayPal. Puedes pagar con tarjeta de crédito o débito sin crear cuenta.</p>
     <a class="btn wa-btn" href="#" data-href="WHATSAPP_URL"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>¿Dudas antes de pagar? WhatsApp</a>
   </aside>
@@ -88,7 +94,7 @@ src="https://www.facebook.com/tr?id=1524049399397099&ev=PageView&noscript=1"
   <svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg><span>WhatsApp</span>
 </a>
 <script src="assets/config.js?v=20261203e"></script>
-<script src="assets/app.js?v=20261203b"></script>
-<script src="assets/paypal.js?v=20261203b"></script>
+<script src="assets/app.js?v=20261207-checkout"></script>
+<script src="assets/paypal.js?v=20261207-checkout"></script>
 </body>
 </html>

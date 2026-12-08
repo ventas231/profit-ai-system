@@ -5,7 +5,8 @@
     get: function (k) { try { return localStorage.getItem("pais_" + k) || ""; } catch (e) { return ""; } },
     set: function (k, v) { try { localStorage.setItem("pais_" + k, v); } catch (e) {} }
   };
-  var correo = function () { return ls.get("correo"); };
+  var correoPago = "";
+  var correo = function () { return correoPago || ls.get("correo"); };
   var pagina = document.body.dataset.pagina || "";
   // ---- Promocion con fechas (config.js, PROMO_N1): sin PROMO_N1 no hace nada. Si se vuelve a usar, el Apps Script también debe aceptar ese monto ----
   var P = C.PROMO_N1, ahoraMs = Date.now();
@@ -29,7 +30,6 @@
   var meta = function (ev, datos, opciones) { try { if (window.fbq) fbq("track", ev, datos || {}, opciones || {}); } catch (e) {} };
   if (pagina === "sistema") meta("ViewContent", { content_name: "Niveles Profit AI System" });
   if (pagina === "pago") meta("InitiateCheckout", { value: valorPago, currency: "USD", content_name: C.PRODUCTO_PAGO });
-  if (pagina === "gracias") { var ped = new URLSearchParams(location.search).get("pedido"); if (ped) meta("Purchase", { value: valorPago, currency: "USD", content_name: C.PRODUCTO_PAGO }, { eventID: ped }); }
 
   // Lead una sola vez por correo en este navegador (corrección 2026-11-09, pendiente #135):
   // si la persona vuelve a meter el mismo correo, la hoja no crea fila nueva y Meta tampoco debe contar otro Lead.
@@ -122,7 +122,26 @@
     if (!email) return;
     hoja("evento", email, evento, pedido).catch(function () { setTimeout(function () { hoja("evento", email, evento, pedido).catch(function () {}); }, 1500); });
   }
-  window.ProfitAI = { palomita: palomita, correo: correo };
+  window.ProfitAI = {
+    palomita: palomita, correo: correo,
+    correoParaPago: function (email) {
+      email = String(email || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("correo");
+      correoPago = email; // También funciona si el navegador bloquea localStorage.
+      ls.set("correo", email);
+      var destinoPago = document.getElementById("correo-destino");
+      if (destinoPago) destinoPago.textContent = "a " + email;
+    },
+    confirmarPago: function (pedido) {
+      if (!correo() || !pedido) return Promise.reject(new Error("Falta correo o pedido"));
+      return new Promise(function (resolve, reject) {
+        var limite = setTimeout(function () { reject(new Error("confirmacion_pendiente")); }, 25000);
+        hoja("evento", correo(), "pago", pedido).then(function (respuesta) {
+          clearTimeout(limite); resolve(respuesta);
+        }, function (error) { clearTimeout(limite); reject(error); });
+      });
+    }
+  };
 
   // ---- Cada visita cuenta: si ya dejó su correo antes, se registra cada vez que regresa (una vez por visita) ----
   var ss = {
@@ -136,7 +155,12 @@
   if (destino && correo()) {
     var nota = destino.closest(".kit-nota");
     destino.textContent = nota ? "a " + correo() : "a " + correo() + ", el correo que pusiste al registrarte";
-    if (nota) nota.hidden = false;
+    if (nota) {
+      nota.hidden = false;
+      nota.textContent = ls.get("pendiente")
+        ? "Estamos preparando el correo de acceso a tu diagnóstico…"
+        : "Si ya solicitaste tu diagnóstico, busca el correo de acceso y revisa Spam o Promociones.";
+    }
   }
 
   // ---- Eventos de cada página ----
@@ -230,16 +254,24 @@
       hoja("registro", pendiente).catch(function () {
         return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return hoja("registro", pendiente); });
       }).then(function (respuesta) {
-        if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
         var enLista = ("|" + ls.get("leads") + "|").indexOf("|" + pendiente + "|") >= 0;
         if (!enLista) { meta("Lead", { content_name: "Diagnóstico de Rentabilidad" }); marcarLead(pendiente); }
         if (respuesta && respuesta.ok && respuesta.nuevo !== false && !oaiYaEnviado(pendiente)) {
           if (oai("measure", "lead_created", { type: "customer_action" })) oaiMarcar(pendiente);   // si el píxel falló no se marca como medido
         }
-      }).catch(function () {   // no se guardó: aviso abajo con botón para reintentar (el correo sigue pendiente)
+        if (!respuesta || (respuesta.kit !== "enviado" && respuesta.kit !== "reciente")) throw new Error("kit_no_confirmado");
+        var avisoKit = document.querySelector(".kit-nota");
+        if (avisoKit) {
+          avisoKit.hidden = false;
+          avisoKit.textContent = "Correo de acceso enviado a " + pendiente + ". Ábrelo para registrarte gratis en la plataforma. Si no aparece, revisa Spam o Promociones.";
+        }
+        if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
+      }).catch(function () {   // No confirmar entrega sin respuesta del servidor; conservar pendiente para reintentar.
+        var avisoKit = document.querySelector(".kit-nota");
+        if (avisoKit) { avisoKit.hidden = false; avisoKit.textContent = "No pudimos confirmar el envío de tu acceso gratis. Reintenta o escríbenos por WhatsApp."; }
         avisoReg = document.createElement("div");
         avisoReg.className = "aviso-registro"; avisoReg.setAttribute("role", "alert");
-        avisoReg.innerHTML = '<span>No pudimos registrar <b></b>. Revisa tu conexión.</span><button type="button" class="btn btn-glow">Reintentar</button>';
+        avisoReg.innerHTML = '<span>No pudimos confirmar el envío a <b></b>. Reintenta o escríbenos por WhatsApp.</span><button type="button" class="btn btn-glow">Reintentar</button>';
         avisoReg.querySelector("b").textContent = pendiente;
         avisoReg.querySelector("button").addEventListener("click", registrar);
         document.body.appendChild(avisoReg);

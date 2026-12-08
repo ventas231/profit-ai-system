@@ -90,6 +90,13 @@ function doPost(e) {
     const email = String(d.email || '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return salida({ ok: false, error: 'correo' });
 
+    let ordenConfirmada = null;
+    if (d.accion === 'evento' && d.evento === 'pago') {
+      const verificacion = verificarCompra(email, String(d.pedido || ''), PropertiesService.getScriptProperties());
+      if (!verificacion.ok) return salida(verificacion);
+      ordenConfirmada = verificacion.orden;
+    }
+
     const libro = SpreadsheetApp.getActiveSpreadsheet();
     const hoja = libro.getSheets()[0];
     asegurarColumnas(hoja, ['VISITAS', 'ÚLTIMA VISITA', 'KIT ENVIADO']);
@@ -117,8 +124,9 @@ function doPost(e) {
       if (cVis) { const c = hoja.getRange(fila, cVis); c.setValue((Number(c.getValue()) || 0) + 1); }
       if (col('ULTIMA VISITA')) hoja.getRange(fila, col('ULTIMA VISITA')).setValue(ahora);
     }
+    let kit = null;
     if (d.accion === 'registro') {
-      const kit = enviarKit(email);
+      kit = enviarKit(email);
       if (kit === 'enviado' && col('KIT ENVIADO')) {   // la nota guarda cada envío
         const c = hoja.getRange(fila, col('KIT ENVIADO'));
         c.setValue('✔').setNote([c.getNote(), ahora].filter(String).join('\n'));
@@ -132,15 +140,15 @@ function doPost(e) {
       }
     }
     if (d.accion === 'evento' && d.evento === 'pago' && d.pedido) {
-      const envio = enviarAcceso(email, String(d.pedido));
+      const envio = enviarAcceso(email, String(d.pedido), ordenConfirmada);
       if (envio === 'enviado') {
         const nota = 'Acceso enviado ' + ahora + ' · pedido ' + d.pedido;
         if (col('ACCESO ENVIADO')) hoja.getRange(fila, col('ACCESO ENVIADO')).setValue('✔').setNote(nota);
         else if (col('PAGO')) hoja.getRange(fila, col('PAGO')).setValue('✔').setNote(nota);   // sin esa columna, queda en la nota de PAGO
       }
-      return salida({ ok: true, fila: fila, acceso: envio });
+      return salida({ ok: true, fila: fila, acceso: envio, pago_confirmado: true });
     }
-    return salida({ ok: true, fila: fila, nuevo: esNuevo });
+    return salida({ ok: true, fila: fila, nuevo: esNuevo, kit: kit });
   } catch (err) {
     return salida({ ok: false, error: String(err) });
   } finally {
@@ -150,20 +158,29 @@ function doPost(e) {
 
 // Confirma el pedido con PayPal y manda el correo una sola vez por pedido.
 // Devuelve: enviado | ya_enviado | sin_llaves | sin_enlaces | sin_plataforma | no_cobrado | error_paypal | error_plataforma
-function enviarAcceso(email, pedido) {
-  const props = PropertiesService.getScriptProperties();
-  const clave = 'acceso_' + pedido;
-  if (props.getProperty(clave)) return 'ya_enviado';
-  if (!props.getProperty('PAYPAL_CLIENT_ID') || !props.getProperty('PAYPAL_SECRET')) return 'sin_llaves';
-
+function verificarCompra(email, pedido, props) {
+  if (!pedido) return { ok: false, error: 'pedido' };
+  if (!props.getProperty('PAYPAL_CLIENT_ID') || !props.getProperty('PAYPAL_SECRET')) return { ok: false, error: 'sin_llaves' };
   const orden = ordenPayPal(pedido, props);
-  if (!orden) return 'error_paypal';
+  if (!orden) return { ok: false, error: 'error_paypal' };
   const unidad = (orden.purchase_units || [])[0] || {};
   const cobro = ((unidad.payments || {}).captures || [])[0] || {};
-  const monto = cobro.amount || unidad.amount || {};
+  if (orden.status !== 'COMPLETED' || cobro.status !== 'COMPLETED' || !productoDe(cobro.amount)) return { ok: false, error: 'no_cobrado' };
+  const destinatario = String(unidad.custom_id || (orden.payer || {}).email_address || '').trim().toLowerCase();
+  if (destinatario !== email) return { ok: false, error: 'correo_pedido' };
+  return { ok: true, orden: orden };
+}
+
+function enviarAcceso(email, pedido, ordenConfirmada) {
+  const props = PropertiesService.getScriptProperties();
+  const comprobacion = ordenConfirmada ? { ok: true, orden: ordenConfirmada } : verificarCompra(email, pedido, props);
+  if (!comprobacion.ok) return comprobacion.error;
+  const orden = comprobacion.orden;
+  const clave = 'acceso_' + pedido;
+  if (props.getProperty(clave)) return 'ya_enviado';
+  const unidad = orden.purchase_units[0];
+  const monto = unidad.payments.captures[0].amount;
   const prod = productoDe(monto);
-  const cobrado = orden.status === 'COMPLETED' && cobro.status === 'COMPLETED' && !!prod;
-  if (!cobrado) return 'no_cobrado';
 
   let acceso;
   if (prod.registro) {               // Kit: enlace de registro a su curso
