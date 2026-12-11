@@ -54,7 +54,7 @@ window.CONFIG = {
   VIDEO_DIAGNOSTICO_URL: "",   // Video 2 · Cómo correr tu diagnóstico
   VIDEO_PRIORIDADES_URL: "",   // Video 3 · De tus prioridades a los cambios
   VIDEO_N1_URL: "https://www.youtube.com/embed/0kkJMs25s7w?rel=0&autoplay=0",   // Video del Nivel 1 · Kit de Utilidad (YouTube no listado). Sin autoplay.
-  VIDEO_N2_URL: "https://www.youtube.com/embed/sD6NUt7AhkA?rel=0&autoplay=0",   // Video del Nivel 2 · Sistema completo (YouTube no listado). Sin autoplay.
+  VIDEO_N2_URL: "https://www.youtube.com/embed/ZBznOb2RrpI?rel=0&autoplay=0",   // Video del Nivel 2 · Sistema completo (YouTube no listado). Sin autoplay.
   VIDEO_N3_URL: "https://www.youtube.com/embed/FQDNQaQQhIs?rel=0&autoplay=0",   // Video del Nivel 3 · Lo hacemos juntos (YouTube no listado). Sin autoplay.
 
   // ---- Descargas del diagnóstico ----
