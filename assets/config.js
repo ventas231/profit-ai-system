@@ -50,7 +50,7 @@ window.CONFIG = {
   MONEDA: "USD",
 
   // ---- Videos: enlace para insertar (YouTube no listado o Vimeo) ----
-  VIDEO_PORTADA_URL: "assets/video/profit-ai-system-30s.mp4",   // video propio (.mp4); YouTube/Vimeo también funcionan       // Video 1 · Así se ve Profit AI System en 30 segundos (página principal)
+  VIDEO_PORTADA_URL: "assets/video/profit-ai-system-chatgpt.mp4",   // video propio (.mp4); YouTube/Vimeo también funcionan       // Video 1 · Así se ve Profit AI System en 30 segundos (página principal)
   VIDEO_DIAGNOSTICO_URL: "",   // Video 2 · Cómo correr tu diagnóstico
   VIDEO_PRIORIDADES_URL: "",   // Video 3 · De tus prioridades a los cambios
   VIDEO_N1_URL: "https://www.youtube.com/embed/0kkJMs25s7w?rel=0&autoplay=0",   // Video del Nivel 1 · Kit de Utilidad (YouTube no listado). Sin autoplay.
