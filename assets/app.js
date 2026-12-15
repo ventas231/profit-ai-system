@@ -105,10 +105,10 @@
 
   // ---- Registro en la hoja de Google (CORREOS YA VENDEN EN AMAZON) ----
   // Devuelve una promesa que se cumple solo si la hoja confirmó { ok: true }.
-  function hoja(accion, email, evento, pedido) {
+  function hoja(accion, email, evento, pedido, anterior) {
     if (!C.HOJA_URL) return Promise.reject(new Error("HOJA_URL vacía"));
     var payload = JSON.stringify({
-      token: C.HOJA_TOKEN, accion: accion, email: email, evento: evento || "", pedido: pedido || "",
+      token: C.HOJA_TOKEN, accion: accion, email: email, evento: evento || "", pedido: pedido || "", anterior: anterior || "",
       pagina: pagina, utm_source: ls.get("utm_source"), utm_campaign: ls.get("utm_campaign"), utm_content: ls.get("utm_content")
     });
     return fetch(C.HOJA_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: payload, keepalive: true })
@@ -219,35 +219,178 @@
     });
   });
 
-  // ---- Registro pendiente: se manda a la hoja en la página a la que llegó (un intento y un reintento) ----
-  // Con la respuesta de la hoja se miden Meta (Lead) y ChatGPT Ads (lead_created: solo si la hoja confirmó y el correo es nuevo).
-  var pendiente = ls.get("pendiente");
-  if (pendiente) {
-    var avisoReg = null;
-    var registrar = function () {
-      if (avisoReg && avisoReg.parentNode) avisoReg.parentNode.removeChild(avisoReg);
-      avisoReg = null;
-      hoja("registro", pendiente).catch(function () {
-        return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return hoja("registro", pendiente); });
-      }).then(function (respuesta) {
-        if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
-        // Lead de Meta solo para correos nuevos en la hoja (corrección 2026-12-08): si la hoja dice nuevo:false
-        // (el correo ya estaba, p. ej. se registró antes desde otro celular o navegador) no se cuenta otro Lead.
-        var enLista = ("|" + ls.get("leads") + "|").indexOf("|" + pendiente + "|") >= 0;
-        if (!enLista && respuesta && respuesta.nuevo !== false) meta("Lead", { content_name: "Diagnóstico de Rentabilidad" });
-        if (!enLista) marcarLead(pendiente);
-        if (respuesta && respuesta.ok && respuesta.nuevo !== false && !oaiYaEnviado(pendiente)) {
-          if (oai("measure", "lead_created", { type: "customer_action" })) oaiMarcar(pendiente);   // si el píxel falló no se marca como medido
-        }
-      }).catch(function () {   // no se guardó: aviso abajo con botón para reintentar (el correo sigue pendiente)
-        avisoReg = document.createElement("div");
-        avisoReg.className = "aviso-registro"; avisoReg.setAttribute("role", "alert");
-        avisoReg.innerHTML = '<span>No pudimos registrar <b></b>. Revisa tu conexión.</span><button type="button" class="btn btn-glow">Reintentar</button>';
-        avisoReg.querySelector("b").textContent = pendiente;
-        avisoReg.querySelector("button").addEventListener("click", registrar);
-        document.body.appendChild(avisoReg);
-      });
-    };
-    registrar();
+  // ---- Panel de acceso (sistema.html, arriba de los niveles) ----
+  // Dice a qué correo se mandó el enlace SOLO cuando la hoja confirmó el envío (kit: enviado o reciente).
+  // Si falla: lo dice y deja reintentar. «Corregir mi correo» cambia el correo en la misma fila de la hoja
+  // (accion "corregir": no cuenta otro registro ni duplica el contacto) y manda un enlace nuevo.
+  // Estado guardado en este navegador: acceso_estado = enviando | enviado | fallo; acceso_fila = "1" si la hoja ya tiene la fila.
+  var panel = document.getElementById("acceso");
+  var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var kitAceptado = function (r) { return !!(r && r.ok && (r.kit === "enviado" || r.kit === "reciente" || r.kit === undefined)); };   // undefined = Apps Script anterior (ok ya implica envío)
+
+  // Sugerencia si el dominio parece mal escrito (nunca se cambia solo).
+  var DOMINIOS = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "icloud.com", "yahoo.com.mx", "hotmail.es", "live.com.mx", "outlook.es"];
+  var VALIDOS = DOMINIOS.concat(["mail.com", "gmx.com", "email.com", "aol.com", "live.com", "me.com", "msn.com", "yahoo.es", "outlook.com.mx", "hotmail.com.mx", "prodigy.net.mx", "protonmail.com", "proton.me", "googlemail.com"]);
+  var distancia = function (a, b) {   // Damerau-Levenshtein (gmial → gmail = 1)
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      var c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  };
+  var sugerencia = function (email) {
+    var at = email.lastIndexOf("@"); if (at < 1) return "";
+    var usuario = email.slice(0, at), dom = email.slice(at + 1);
+    if (VALIDOS.indexOf(dom) >= 0) return "";
+    var mejor = "", min = 9;
+    DOMINIOS.forEach(function (x) { var n = distancia(dom, x); if (n < min) { min = n; mejor = x; } });
+    if (mejor && min <= (mejor.length >= 9 ? 2 : 1)) return usuario + "@" + mejor;
+    var tld = dom.replace(/\.(con|cmo|ocm|vom|xom|comm|cpm|coom)$/, ".com").replace(/\.com\.(mz|mc|xm)$/, ".com.mx");
+    return tld !== dom ? usuario + "@" + tld : "";
+  };
+
+  var ayudaWA = C.WHATSAPP_URL ? C.WHATSAPP_URL + "?text=" + encodeURIComponent("Hola, dejé mi correo para el Diagnóstico gratis de Profit AI System y no me llegó el enlace de acceso. ¿Me ayudan?") : "";   // sin el correo de la persona
+
+  var pintar = function (estado, mostrar) {   // mostrar: correo que se está enviando (al corregir, antes de confirmarlo)
+    if (!panel) return;
+    var email = mostrar || correo();
+    if (!email) { panel.hidden = true; return; }
+    if (!mostrar) ls.set("acceso_estado", estado);
+    var sug = estado !== "enviando" ? sugerencia(email) : "";
+    var msg = {
+      enviando: '<p class="acceso-msg">📩 Enviando tu enlace de acceso a <b>' + esc(email) + '</b>…</p>',
+      enviado: '<p class="acceso-msg">📩 Enviamos tu enlace de acceso a <b>' + esc(email) + '</b></p>' +
+        '<p class="acceso-sub">Ábrelo para crear tu contraseña en Profit AI System y entrar a tu diagnóstico gratis. Si no lo ves en unos minutos, revisa Spam o Promociones.</p>',
+      fallo: '<p class="acceso-msg acceso-error">No pudimos enviar tu enlace a <b>' + esc(email) + '</b>.</p>' +
+        '<p class="acceso-sub">Vuelve a intentarlo en un momento.</p>'
+    }[estado];
+    panel.innerHTML = '<div role="status" aria-live="polite">' + msg + '</div>' +
+      (sug ? '<p class="acceso-sug">¿Quisiste decir <b>' + esc(sug) + '</b>? <button type="button" class="acceso-link" data-usar>Sí, corregir a este correo</button></p>' : '') +
+      '<div class="acceso-acciones">' +
+        (estado === "fallo" ? '<button type="button" class="btn btn-glow" data-reintentar>Reintentar</button>' : '') +
+        (estado !== "enviando" ? '<button type="button" class="acceso-link" data-corregir>Corregir mi correo</button>' : '') +
+        (estado !== "enviando" && ayudaWA ? '<a class="acceso-link" data-wa href="' + esc(ayudaWA) + '" target="_blank" rel="noopener">No me llegó el correo. Ayúdenme por WhatsApp</a>' : '') +
+      '</div>' +
+      '<form class="acceso-form" hidden novalidate><label for="acceso-nuevo">Tu correo correcto</label>' +
+        '<div class="row"><input id="acceso-nuevo" type="email" autocomplete="email" required><button type="submit" class="btn btn-glow">Enviar nuevo enlace</button></div>' +
+        '<p class="acceso-sug" data-sug-form hidden></p><p class="acceso-sub acceso-error" data-error-form hidden></p>' +
+        '<button type="button" class="acceso-link" data-cancelar>Cancelar</button></form>' +
+      '<div class="acceso-demo">' +
+        (C.DEMO_DIAGNOSTICO_URL ? '<a class="btn ghost" href="' + esc(C.DEMO_DIAGNOSTICO_URL) + '" target="_blank" rel="noopener">Ver un ejemplo del diagnóstico</a>' +
+          '<p class="acceso-sub">Aquí te mostramos un SKU como ejemplo. El diagnóstico puede analizar varios productos y variantes.</p>' : '') +
+        (C.CITA_URL ? '<p class="acceso-sub">¿Quieres que revisemos un SKU contigo? <a class="acceso-link" data-cita href="' + esc(C.CITA_URL) + '" target="_blank" rel="noopener">Agenda una llamada</a></p>' : '') +
+      '</div>';
+    panel.hidden = false;
+    var q = function (sel) { return panel.querySelector(sel); };
+    var form = q(".acceso-form"), input = q("#acceso-nuevo");
+    if (q("[data-reintentar]")) q("[data-reintentar]").addEventListener("click", reintentar);
+    if (q("[data-wa]")) q("[data-wa]").addEventListener("click", function () { palomita("whatsapp"); });
+    if (q("[data-cita]")) q("[data-cita]").addEventListener("click", function () { palomita("agendo_cita"); });
+    if (q("[data-usar]")) q("[data-usar]").addEventListener("click", function () { corregir(sug); });
+    if (q("[data-corregir]")) q("[data-corregir]").addEventListener("click", function () {
+      form.hidden = false; input.value = email; input.focus(); input.select();
+    });
+    q("[data-cancelar]").addEventListener("click", function () { form.hidden = true; });
+    var avisado = "";   // el dominio raro se avisa una vez; si vuelve a enviar igual, se respeta lo que escribió
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var nuevo = input.value.trim().toLowerCase(), err = q("[data-error-form]"), sf = q("[data-sug-form]");
+      err.hidden = true;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nuevo)) { err.textContent = "Escribe un correo válido."; err.hidden = false; return; }
+      var s2 = sugerencia(nuevo);
+      if (s2 && avisado !== nuevo) {
+        avisado = nuevo;
+        sf.innerHTML = '¿Quisiste decir <b>' + esc(s2) + '</b>? <button type="button" class="acceso-link">Usar este</button> · o vuelve a tocar «Enviar nuevo enlace» si tu correo está bien.';
+        sf.querySelector("button").addEventListener("click", function () { input.value = s2; sf.hidden = true; input.focus(); });
+        sf.hidden = false; return;
+      }
+      corregir(nuevo);
+    });
+  };
+
+  // Lead (Meta y ChatGPT Ads) una sola vez por persona: con la respuesta de la hoja.
+  var medirLead = function (email, respuesta) {
+    var enLista = ("|" + ls.get("leads") + "|").indexOf("|" + email + "|") >= 0;
+    // Lead de Meta solo para correos nuevos en la hoja (corrección 2026-12-08): si la hoja dice nuevo:false no se cuenta otro Lead.
+    if (!enLista && respuesta && respuesta.nuevo !== false) meta("Lead", { content_name: "Diagnóstico de Rentabilidad" });
+    if (!enLista) marcarLead(email);
+    if (respuesta && respuesta.ok && respuesta.nuevo !== false && !oaiYaEnviado(email)) {
+      if (oai("measure", "lead_created", { type: "customer_action" })) oaiMarcar(email);   // si el píxel falló no se marca como medido
+    }
+  };
+  var conReintento = function (fn) {
+    return fn().catch(function () { return new Promise(function (ok) { setTimeout(ok, 1200); }).then(fn); });
+  };
+
+  var enCurso = false;
+  // Registro pendiente: se manda a la hoja en la página a la que llegó (un intento y un reintento).
+  var registrar = function () {
+    var pendiente = ls.get("pendiente");
+    if (!pendiente || enCurso) return;
+    enCurso = true; pintar("enviando"); quitarAviso();
+    conReintento(function () { return hoja("registro", pendiente); }).then(function (r) {
+      enCurso = false;
+      if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
+      ls.set("acceso_fila", "1");
+      medirLead(pendiente, r);
+      pintar(kitAceptado(r) ? "enviado" : "fallo");
+    }).catch(function () { enCurso = false; pintar("fallo"); avisoSinPanel(pendiente); });   // el correo sigue pendiente
+  };
+  // «Reintentar»: si la hoja ya tiene la fila, solo reenvía (no suma visita); si no, vuelve a registrar.
+  var porCorregir = "";   // corrección que no llegó a la hoja: «Reintentar» la vuelve a mandar
+  var reintentar = function () {
+    if (porCorregir) return corregir(porCorregir);
+    if (ls.get("pendiente")) return registrar();
+    var email = correo();
+    if (!email || enCurso) return;
+    enCurso = true; pintar("enviando");
+    conReintento(function () { return hoja("reenviar", email); }).then(function (r) {
+      enCurso = false; pintar(kitAceptado(r) ? "enviado" : "fallo");
+    }).catch(function () { enCurso = false; pintar("fallo"); });
+  };
+  // «Corregir mi correo»: misma fila en la hoja, enlace nuevo al correo correcto, sin otro Lead.
+  var corregir = function (nuevo) {
+    var anterior = correo();
+    if (!nuevo || enCurso) return;
+    if (nuevo === anterior) return reintentar();
+    var yaContado = ("|" + ls.get("leads") + "|").indexOf("|" + anterior + "|") >= 0 && !ls.get("pendiente");
+    enCurso = true; pintar("enviando", nuevo);
+    conReintento(function () { return hoja("corregir", nuevo, "", "", anterior); }).then(function (r) {
+      enCurso = false; porCorregir = "";
+      ls.set("correo", nuevo); ls.set("pendiente", ""); ls.set("acceso_fila", "1");   // el correo cambia solo cuando la hoja lo confirmó
+      if (yaContado) marcarLead(nuevo);              // la persona ya contó como Lead con el correo mal escrito
+      else medirLead(nuevo, r);                      // su primer registro nunca llegó a la hoja: este es su registro
+      if (yaContado && !oaiYaEnviado(nuevo) && oaiYaEnviado(anterior)) oaiMarcar(nuevo);
+      pintar(kitAceptado(r) ? "enviado" : "fallo");
+    }).catch(function () {
+      enCurso = false; porCorregir = nuevo;          // no se guardó: sigue el correo anterior y deja reintentar
+      pintar("fallo", nuevo);
+      var f = panel.querySelector(".acceso-form"), err = panel.querySelector("[data-error-form]");
+      f.hidden = false; panel.querySelector("#acceso-nuevo").value = nuevo;
+      err.textContent = "No pudimos guardar tu correo nuevo. Revisa tu conexión y vuelve a intentarlo."; err.hidden = false;
+    });
+  };
+
+  // Páginas sin panel: aviso abajo con botón para reintentar (como antes).
+  var avisoReg = null;
+  var quitarAviso = function () { if (avisoReg && avisoReg.parentNode) avisoReg.parentNode.removeChild(avisoReg); avisoReg = null; };
+  var avisoSinPanel = function (email) {
+    if (panel) return;
+    avisoReg = document.createElement("div");
+    avisoReg.className = "aviso-registro"; avisoReg.setAttribute("role", "alert");
+    avisoReg.innerHTML = '<span>No pudimos registrar <b></b>. Revisa tu conexión.</span><button type="button" class="btn btn-glow">Reintentar</button>';
+    avisoReg.querySelector("b").textContent = email;
+    avisoReg.querySelector("button").addEventListener("click", registrar);
+    document.body.appendChild(avisoReg);
+  };
+
+  if (ls.get("pendiente")) registrar();
+  else if (panel && correo()) {
+    var est = ls.get("acceso_estado");
+    pintar(!est || est === "enviado" ? "enviado" : "fallo");   // sin estado = se registró antes de este cambio; "enviando" que quedó a medias = reintentar
   }
 })();

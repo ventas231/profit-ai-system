@@ -99,16 +99,48 @@ function doPost(e) {
     if (!cCorreo) return salida({ ok: false, error: 'falta columna CORREO' });
 
     const ahora = Utilities.formatDate(new Date(), ZONA, FORMATO);
+    const crearFila = () => {          // primera vez: se crea la fila con día y hora
+      const f = hoja.getLastRow() + 1;
+      hoja.getRange(f, cCorreo).setValue(email);
+      if (col('DIA Y HORA')) hoja.getRange(f, col('DIA Y HORA')).setValue(ahora);
+      const origen = [d.utm_source, d.utm_campaign, d.utm_content].filter(String).join(' · ');
+      if (col('ORIGEN') && origen) hoja.getRange(f, col('ORIGEN')).setValue(origen);
+      return f;
+    };
+    const marcarKit = (f, kit) => {    // la nota guarda cada envío
+      if (kit === 'enviado' && col('KIT ENVIADO')) {
+        const c = hoja.getRange(f, col('KIT ENVIADO'));
+        c.setValue('✔').setNote([c.getNote(), ahora].filter(String).join('\n'));
+      }
+    };
+
+    // «Corregir mi correo»: cambia el correo en la MISMA fila (no cuenta otro registro ni duplica el contacto)
+    // y manda el enlace de acceso al correo nuevo. Solo cambia filas creadas en los últimos 7 días.
+    if (d.accion === 'corregir') {
+      const anterior = String(d.anterior || '').trim().toLowerCase();
+      let fila = buscarFila(hoja, cCorreo, email);
+      let nuevo = false;
+      if (!fila) {
+        let filaAnt = anterior && anterior !== email ? buscarFila(hoja, cCorreo, anterior) : 0;
+        if (filaAnt && !(col('DIA Y HORA') && Date.now() - fechaCelda(hoja.getRange(filaAnt, col('DIA Y HORA')).getValue()) < 7 * 24 * 3600 * 1000)) filaAnt = 0;
+        if (filaAnt) {
+          fila = filaAnt;
+          const c = hoja.getRange(fila, cCorreo);
+          c.setValue(email).setNote([c.getNote(), 'Corregido de ' + anterior + ' · ' + ahora].filter(String).join('\n'));
+        } else {
+          fila = crearFila();
+          nuevo = true;
+        }
+      }
+      historial(libro, ahora, email, 'corregir', d.pagina);
+      const kit = enviarKit(email);
+      marcarKit(fila, kit);
+      return salida({ ok: true, fila: fila, nuevo: nuevo, kit: kit });
+    }
+
     let fila = buscarFila(hoja, cCorreo, email);
     const esNuevo = !fila;             // para que la página sepa si es un registro nuevo (ChatGPT Ads: lead_created)
-
-    if (!fila) {                       // primera vez: se crea la fila con día y hora
-      fila = hoja.getLastRow() + 1;
-      hoja.getRange(fila, cCorreo).setValue(email);
-      if (col('DIA Y HORA')) hoja.getRange(fila, col('DIA Y HORA')).setValue(ahora);
-      const origen = [d.utm_source, d.utm_campaign, d.utm_content].filter(String).join(' · ');
-      if (col('ORIGEN') && origen) hoja.getRange(fila, col('ORIGEN')).setValue(origen);
-    }
+    if (!fila) fila = crearFila();
 
     historial(libro, ahora, email, d.accion === 'evento' ? d.evento : d.accion, d.pagina);
 
@@ -117,12 +149,10 @@ function doPost(e) {
       if (cVis) { const c = hoja.getRange(fila, cVis); c.setValue((Number(c.getValue()) || 0) + 1); }
       if (col('ULTIMA VISITA')) hoja.getRange(fila, col('ULTIMA VISITA')).setValue(ahora);
     }
-    if (d.accion === 'registro') {
+    if (d.accion === 'registro' || d.accion === 'reenviar') {   // reenviar = «Reintentar» de la página: no suma visita
       const kit = enviarKit(email);
-      if (kit === 'enviado' && col('KIT ENVIADO')) {   // la nota guarda cada envío
-        const c = hoja.getRange(fila, col('KIT ENVIADO'));
-        c.setValue('✔').setNote([c.getNote(), ahora].filter(String).join('\n'));
-      }
+      marcarKit(fila, kit);
+      return salida({ ok: true, fila: fila, nuevo: esNuevo, kit: kit });
     }
 
     if (d.accion === 'evento' && COLUMNAS[d.evento] && col(COLUMNAS[d.evento])) {
@@ -276,7 +306,8 @@ function pruebaAlta() {
 }
 
 // Manda el acceso gratis (Diagnóstico de Rentabilidad en la plataforma) cada vez que la persona deja su correo.
-// Solo evita duplicados seguidos (menos de 5 minutos, p. ej. doble clic). Devuelve: enviado | reciente | sin_enlace
+// Solo evita duplicados seguidos (menos de 5 minutos, p. ej. doble clic). Devuelve: enviado | reciente | sin_enlace | error
+// La página muestra «Enviamos tu enlace» solo con enviado o reciente; con sin_enlace o error ofrece reintentar.
 const ASUNTO_KIT = 'Regístrate aquí: tu Diagnóstico de Rentabilidad gratis';
 function enviarKit(email) {
   const props = PropertiesService.getScriptProperties();
@@ -285,8 +316,13 @@ function enviarKit(email) {
   if (Date.now() - ultimo < 5 * 60 * 1000) return 'reciente';
   const registro = props.getProperty('DIAGNOSTICO_REGISTRO_URL');
   if (!registro) { Logger.log('FALTA: DIAGNOSTICO_REGISTRO_URL en Propiedades del script. No se mandó el correo a ' + email); return 'sin_enlace'; }
-  MailApp.sendEmail({ to: email, name: REMITENTE, replyTo: RESPONDER_A, subject: ASUNTO_KIT, htmlBody: armarKit(registro),
-    body: 'Regístrate aquí con este mismo correo y entra a tu Diagnóstico de Rentabilidad: ' + registro });
+  try {
+    MailApp.sendEmail({ to: email, name: REMITENTE, replyTo: RESPONDER_A, subject: ASUNTO_KIT, htmlBody: armarKit(registro),
+      body: 'Regístrate aquí con este mismo correo y entra a tu Diagnóstico de Rentabilidad: ' + registro });
+  } catch (err) {
+    Logger.log('No se pudo mandar el acceso gratis a ' + email + ': ' + err);
+    return 'error';
+  }
   props.setProperty(clave, new Date().toISOString());
   return 'enviado';
 }
@@ -369,9 +405,16 @@ function asegurarColumnas(hoja, nombres) {
 function historial(libro, ahora, email, que, pagina) {
   let h = libro.getSheetByName('HISTORIAL');
   if (!h) { h = libro.insertSheet('HISTORIAL'); h.appendRow(['DÍA Y HORA', 'CORREO', 'QUÉ HIZO', 'PÁGINA']); h.setFrozenRows(1); }
-  const nombres = { registro: 'Dejó su correo', visita: 'Regresó a la página', descargo_skill: 'Descargó el kit', checkout: 'Fue al pago',
+  const nombres = { registro: 'Dejó su correo', reenviar: 'Pidió reenviar su enlace', corregir: 'Corrigió su correo', visita: 'Regresó a la página', descargo_skill: 'Descargó el kit', checkout: 'Fue al pago',
     vio_niveles: 'Vio los niveles', whatsapp: 'Abrió WhatsApp', vio_video: 'Vio el video', pago: 'Pagó', agendo_cita: 'Agendó cita' };
   h.appendRow([ahora, email, nombres[que] || que, pagina || '']);
+}
+
+// Fecha de la celda DÍA Y HORA (fecha de la hoja o texto dd/MM/yyyy HH:mm) en milisegundos; 0 si no se entiende.
+function fechaCelda(v) {
+  if (v instanceof Date) return v.getTime();
+  const m = String(v || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime() : 0;
 }
 
 function buscarFila(hoja, columna, email) {
