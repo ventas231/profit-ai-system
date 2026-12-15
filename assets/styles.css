@@ -533,4 +533,5 @@ body[data-pagina="inicio"] .btn-glow:hover::after{background-position:-50% 0}
 .subida-mini{margin:0;font-size:13px;line-height:1.5;color:var(--muted);text-align:center}
 .subida-mini b{color:var(--fg)}
 .subida-mini a{color:var(--orange)}
-@media (min-width:901px){
+/* ChatGPT resaltado en naranja (anuncios de ChatGPT) */
+.gpt{color:var(--orange);font-weight:700}
