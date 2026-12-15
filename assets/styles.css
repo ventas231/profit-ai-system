@@ -539,3 +539,28 @@ body[data-pagina="inicio"] .btn-glow:hover::after{background-position:-50% 0}
 /* Lista dentro de una pregunta frecuente */
 details .faq-lista{margin:-10px 32px 20px 0;padding-left:20px;color:var(--muted);display:grid;gap:6px}
 details .faq-lista b{color:var(--fg)}
+
+/* ---- Formulario: texto de ayuda bajo el botón ---- */
+.form-ayuda{margin:0;font-size:14px;line-height:1.5;color:#e1e7f0}
+/* ---- Panel de acceso (sistema.html, después de dejar el correo) ---- */
+.acceso{max-width:720px;margin:0 auto 28px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px;text-align:center;display:grid;gap:10px}
+.acceso[hidden]{display:none}
+.acceso-msg{margin:0;font-size:17px;font-weight:700;color:var(--fg);overflow-wrap:anywhere}
+.acceso-msg b{color:var(--orange)}
+.acceso-error,.acceso-error b{color:#ff8a8d}
+.acceso-sub{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+.acceso-sug{margin:0;font-size:14px;color:var(--fg);background:rgba(255,153,0,.1);border:1px solid rgba(255,153,0,.45);border-radius:10px;padding:8px 12px;overflow-wrap:anywhere}
+.acceso-acciones{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;align-items:center}
+.acceso-link{background:none;border:0;padding:6px 2px;min-height:40px;color:var(--orange);font:700 14px var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.acceso-form{display:grid;gap:8px;text-align:left}
+.acceso-form[hidden]{display:none}
+.acceso-form label{font-size:13px;color:var(--muted)}
+.acceso-form .row{display:flex;flex-wrap:wrap;gap:8px}
+.acceso-form input{flex:1 1 220px;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--deep);color:var(--fg);font:500 16px var(--f-body)}
+.acceso-form .btn{min-height:48px;padding:10px 18px}
+.acceso-form .acceso-link{justify-self:start}
+.acceso-demo{display:grid;gap:8px;justify-items:center;border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:600px){
+  .acceso{padding:16px 14px}
+  .acceso-form .btn{flex:1 1 100%}
+}

@@ -18,6 +18,10 @@ window.CONFIG = {
   // ---- Agendar cita (Calendly) ----
   CITA_URL: "https://calendly.com/cursos-summaproducts/profit-ai-system",
 
+  // ---- Ejemplo del diagnóstico (después de dejar el correo) ----
+  // Enlace a la demo con el resultado anonimizado de un SKU. Vacío = el botón «Ver un ejemplo del diagnóstico» NO aparece.
+  DEMO_DIAGNOSTICO_URL: "",
+
   // ---- Precios ----
   // Todo en dólares (USD).
   // Nivel 1 · Kit de Utilidad (El de Merca + El del Almacén) y Nivel 2 · sistema completo: se pagan con PayPal.
