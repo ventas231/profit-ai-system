@@ -18,6 +18,10 @@ window.CONFIG = {
   // ---- Agendar cita (Calendly) ----
   CITA_URL: "https://calendly.com/cursos-summaproducts/profit-ai-system",
 
+  // ---- Registro gratis en la plataforma (botón «Crear mi acceso gratis ahora» después de dejar el correo) ----
+  // Es el mismo enlace del correo del Diagnóstico gratis (lleva una clave: NO va aquí, este archivo es público). Vacío = el botón no aparece. La página le agrega &correo=<su correo>.
+  REGISTRO_GRATIS_URL: "",
+
   // ---- Precios ----
   // Todo en dólares (USD).
   // Nivel 1 · Kit de Utilidad (El de Merca + El del Almacén) y Nivel 2 · sistema completo: se pagan con PayPal.

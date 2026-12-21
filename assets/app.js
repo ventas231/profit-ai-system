@@ -134,10 +134,16 @@
   // ---- Pago: muestra a qué correo le llega su acceso ----
   var destino = document.getElementById("correo-destino");
   if (destino && correo()) {
-    var nota = destino.closest(".kit-nota");
+    var nota = destino.closest(".kit-nota, .acceso-cta");
     destino.textContent = nota ? "a " + correo() : "a " + correo() + ", el correo que pusiste al registrarte";
     if (nota) nota.hidden = false;
   }
+  // ---- Niveles: botón directo a crear su acceso gratis en la plataforma (sin depender del correo) ----
+  $$("[data-registro-gratis]").forEach(function (el) {
+    if (!C.REGISTRO_GRATIS_URL) { var caja = el.closest(".acceso-cta"); if (caja) caja.hidden = true; return; }
+    el.href = C.REGISTRO_GRATIS_URL + (correo() ? "&correo=" + encodeURIComponent(correo()) : "");
+    el.addEventListener("click", function () { palomita("creo_acceso"); });
+  });
 
   // ---- Eventos de cada página ----
   if (pagina === "sistema") {
