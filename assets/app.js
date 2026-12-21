@@ -138,11 +138,16 @@
     destino.textContent = nota ? "a " + correo() : "a " + correo() + ", el correo que pusiste al registrarte";
     if (nota) nota.hidden = false;
   }
-  // ---- Niveles: botón directo a crear su acceso gratis en la plataforma (sin depender del correo) ----
-  $$("[data-registro-gratis]").forEach(function (el) {
-    if (!C.REGISTRO_GRATIS_URL) { var caja = el.closest(".acceso-cta"); if (caja) caja.hidden = true; return; }
-    el.href = C.REGISTRO_GRATIS_URL + (correo() ? "&correo=" + encodeURIComponent(correo()) : "");
-    el.addEventListener("click", function () { palomita("creo_acceso"); });
+  // ---- Niveles: entrada directa al Diagnóstico gratis en la plataforma (sin depender del correo) ----
+  // Formulario normal en la misma pestaña (la plataforma revisa el origen). El aviso a la hoja no detiene la entrada.
+  $$("[data-kit-gratis]").forEach(function (f) {
+    if (!C.KIT_GRATIS_URL || !correo()) { var caja = f.closest(".acceso-cta"); if (caja) caja.hidden = true; return; }
+    f.action = C.KIT_GRATIS_URL;
+    f.querySelector('[name="correo"]').value = correo();
+    f.addEventListener("submit", function () {
+      palomita("entro_kit");
+      var b = f.querySelector("button"); b.disabled = true; b.textContent = "Entrando…";
+    });
   });
 
   // ---- Eventos de cada página ----

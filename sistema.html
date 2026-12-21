@@ -43,8 +43,12 @@ src="https://www.facebook.com/tr?id=1524049399397099&ev=PageView&noscript=1"
 <div class="wrap">
   <div class="acceso-cta" hidden>
     <span class="eyebrow">Tu Diagnóstico gratis ya te espera</span>
-    <a class="btn btn-glow cap" data-registro-gratis href="#">Crear mi acceso gratis ahora</a>
-    <p>Pon tu nombre y una contraseña y entras directo a tu Diagnóstico de Rentabilidad. <b>Tu cuenta es tuya para siempre:</b> entra cuando quieras con tu correo y tu contraseña.</p>
+    <form class="acceso-cta-form" method="POST" data-kit-gratis>
+      <input type="hidden" name="correo">
+      <input name="sitio" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+      <button type="submit" class="btn btn-glow cap">Entrar a mi Diagnóstico gratis</button>
+    </form>
+    <p>Entras directo, sin contraseña, y descargas tu Diagnóstico de Rentabilidad. <b>Tu cuenta es tuya para siempre:</b> adentro creas tu contraseña para volver cuando quieras.</p>
     <p class="acceso-cta-nota">📩 También te mandamos el enlace <span id="correo-destino">a tu correo</span> · Si no lo ves, revisa Spam o Promociones</p>
   </div>
   <div class="head"><span class="eyebrow">Tu siguiente paso</span><h2>Ya viste lo que hace un agente. <em>Ahora imagina a todo el equipo</em> trabajando en tu cuenta.</h2><p class="muted" style="margin-top:10px">Elige tu nivel: el método es el mismo, tú eliges cuánta ayuda quieres.</p></div>
@@ -112,7 +116,7 @@ src="https://www.facebook.com/tr?id=1524049399397099&ev=PageView&noscript=1"
 <a class="wa" href="#" data-href="WHATSAPP_URL" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
   <svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg><span>WhatsApp</span>
 </a>
-<script src="assets/config.js?v=20261221a"></script>
-<script src="assets/app.js?v=20261221a"></script>
+<script src="assets/config.js?v=20261221b"></script>
+<script src="assets/app.js?v=20261221b"></script>
 </body>
 </html>

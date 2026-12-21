@@ -548,3 +548,4 @@ details .faq-lista b{color:var(--fg)}
 .acceso-cta .acceso-cta-nota{font-size:13px}
 .acceso-cta .acceso-cta-nota span{color:var(--fg);overflow-wrap:anywhere}
 .acceso-cta .btn.cap{max-width:420px}
+.acceso-cta-form{width:100%;display:flex;justify-content:center}

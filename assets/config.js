@@ -18,9 +18,10 @@ window.CONFIG = {
   // ---- Agendar cita (Calendly) ----
   CITA_URL: "https://calendly.com/cursos-summaproducts/profit-ai-system",
 
-  // ---- Registro gratis en la plataforma (botón «Crear mi acceso gratis ahora» después de dejar el correo) ----
-  // Es el mismo enlace del correo del Diagnóstico gratis (lleva una clave: NO va aquí, este archivo es público). Vacío = el botón no aparece. La página le agrega &correo=<su correo>.
-  REGISTRO_GRATIS_URL: "",
+  // ---- Entrada directa al Diagnóstico gratis en la plataforma (botón arriba de los niveles, después de dejar el correo) ----
+  // La plataforma crea la cuenta con el Kit y abre la sesión en la misma pestaña. Solo acepta envíos desde
+  // https://profitaisystem.gerardovilla.mx (si cambia el dominio, avisar a la plataforma). Vacío = el botón no aparece.
+  KIT_GRATIS_URL: "https://cursos-gv.summaproducts.workers.dev/kit-gratis",
 
   // ---- Precios ----
   // Todo en dólares (USD).
