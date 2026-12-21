@@ -539,3 +539,13 @@ body[data-pagina="inicio"] .btn-glow:hover::after{background-position:-50% 0}
 /* Lista dentro de una pregunta frecuente */
 details .faq-lista{margin:-10px 32px 20px 0;padding-left:20px;color:var(--muted);display:grid;gap:6px}
 details .faq-lista b{color:var(--fg)}
+
+/* ---- Niveles: acceso directo al Diagnóstico gratis ---- */
+.acceso-cta{max-width:640px;margin:0 auto 36px;background:var(--panel);border:1px solid var(--orange);border-radius:18px;padding:22px 20px;text-align:center;display:grid;gap:12px;justify-items:center}
+.acceso-cta[hidden]{display:none}
+.acceso-cta p{margin:0;font-size:15px;line-height:1.5;color:var(--muted)}
+.acceso-cta p b{color:var(--fg)}
+.acceso-cta .acceso-cta-nota{font-size:13px}
+.acceso-cta .acceso-cta-nota span{color:var(--fg);overflow-wrap:anywhere}
+.acceso-cta .btn.cap{max-width:420px}
+.acceso-cta-form{width:100%;display:flex;justify-content:center}

@@ -18,6 +18,11 @@ window.CONFIG = {
   // ---- Agendar cita (Calendly) ----
   CITA_URL: "https://calendly.com/cursos-summaproducts/profit-ai-system",
 
+  // ---- Entrada directa al Diagnóstico gratis en la plataforma (botón arriba de los niveles, después de dejar el correo) ----
+  // La plataforma crea la cuenta con el Kit y abre la sesión en la misma pestaña. Solo acepta envíos desde
+  // https://profitaisystem.gerardovilla.mx (si cambia el dominio, avisar a la plataforma). Vacío = el botón no aparece.
+  KIT_GRATIS_URL: "https://cursos-gv.summaproducts.workers.dev/kit-gratis",
+
   // ---- Precios ----
   // Todo en dólares (USD).
   // Nivel 1 · Kit de Utilidad (El de Merca + El del Almacén) y Nivel 2 · sistema completo: se pagan con PayPal.

@@ -134,10 +134,21 @@
   // ---- Pago: muestra a qué correo le llega su acceso ----
   var destino = document.getElementById("correo-destino");
   if (destino && correo()) {
-    var nota = destino.closest(".kit-nota");
+    var nota = destino.closest(".kit-nota, .acceso-cta");
     destino.textContent = nota ? "a " + correo() : "a " + correo() + ", el correo que pusiste al registrarte";
     if (nota) nota.hidden = false;
   }
+  // ---- Niveles: entrada directa al Diagnóstico gratis en la plataforma (sin depender del correo) ----
+  // Formulario normal en la misma pestaña (la plataforma revisa el origen). El aviso a la hoja no detiene la entrada.
+  $$("[data-kit-gratis]").forEach(function (f) {
+    if (!C.KIT_GRATIS_URL || !correo()) { var caja = f.closest(".acceso-cta"); if (caja) caja.hidden = true; return; }
+    f.action = C.KIT_GRATIS_URL;
+    f.querySelector('[name="correo"]').value = correo();
+    f.addEventListener("submit", function () {
+      palomita("entro_kit");
+      var b = f.querySelector("button"); b.disabled = true; b.textContent = "Entrando…";
+    });
+  });
 
   // ---- Eventos de cada página ----
   if (pagina === "sistema") {
