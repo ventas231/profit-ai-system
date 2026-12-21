@@ -539,3 +539,5 @@ body[data-pagina="inicio"] .btn-glow:hover::after{background-position:-50% 0}
 /* Lista dentro de una pregunta frecuente */
 details .faq-lista{margin:-10px 32px 20px 0;padding-left:20px;color:var(--muted);display:grid;gap:6px}
 details .faq-lista b{color:var(--fg)}
+
+.form-ayuda{margin:0;font-size:14px;line-height:1.5;color:#e1e7f0}

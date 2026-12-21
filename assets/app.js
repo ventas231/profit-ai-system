@@ -201,9 +201,36 @@
     }
   });
 
-  // ---- Formulario de correo: pasa de inmediato a los niveles ----
-  // Al enviar, el correo se guarda en este navegador como "pendiente" y la persona pasa al instante a sistema.html.
-  // El registro en la hoja (que también manda el correo con su acceso) se hace en la página siguiente, sin hacerla esperar.
+  // ---- Entrar a la plataforma: formulario normal (POST) a la entrada directa, en la misma pestaña ----
+  // La plataforma revisa que venga de este sitio; la trampa "sitio" va vacía (anti-bots).
+  function entrarPlataforma(email) {
+    if (!C.KIT_GRATIS_URL) { location.href = conAtribucion("sistema.html"); return; }
+    var f = document.createElement("form");
+    f.method = "POST"; f.action = C.KIT_GRATIS_URL; f.style.display = "none";
+    [["correo", email], ["sitio", ""]].forEach(function (c) { var i = document.createElement("input"); i.type = "hidden"; i.name = c[0]; i.value = c[1]; f.appendChild(i); });
+    document.body.appendChild(f);
+    f.submit();
+  }
+
+  // Lead (Meta y ChatGPT Ads) una sola vez por correo, con la respuesta de la hoja.
+  // Meta: solo correos nuevos en la hoja (corrección 2026-12-08). ChatGPT Ads: solo si la hoja confirmó y el correo es nuevo.
+  var medirLead = function (email, respuesta) {
+    var enLista = ("|" + ls.get("leads") + "|").indexOf("|" + email + "|") >= 0;
+    if (!enLista && respuesta && respuesta.nuevo !== false) meta("Lead", { content_name: "Diagnóstico de Rentabilidad" });
+    if (!enLista) marcarLead(email);
+    if (respuesta && respuesta.ok && respuesta.nuevo !== false && !oaiYaEnviado(email)) {
+      if (oai("measure", "lead_created", { type: "customer_action" })) oaiMarcar(email);   // si el píxel falló no se marca como medido
+    }
+  };
+  var registrarHoja = function (email) {   // un intento y un reintento
+    return hoja("registro", email).catch(function () {
+      return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return hoja("registro", email); });
+    });
+  };
+
+  // ---- Formulario de correo: guarda el correo en la hoja (que manda el correo con su enlace) y entra a la plataforma ----
+  // No pasa por los niveles: los niveles los ve dentro de la plataforma. Si la hoja tarda o falla, entra igual
+  // (máximo 4 s) y el registro queda "pendiente" para reintentarse en su siguiente visita.
   $$("[data-capture]").forEach(function (f) {
     var enviando = false;   // evita dobles envíos (doble clic o Enter repetido)
     f.addEventListener("submit", function (e) {
@@ -213,41 +240,46 @@
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
       enviando = true;
       var btn = f.querySelector("button");
-      btn.disabled = true; btn.textContent = "¡Listo! Entrando…";
+      btn.disabled = true; btn.textContent = "Entrando a tu plataforma…";
       ls.set("correo", email); ls.set("pendiente", email); ss.set("visita", "1");
-      location.href = conAtribucion("sistema.html");
+      var listo = false;
+      var ir = function () { if (listo) return; listo = true; entrarPlataforma(email); };
+      registrarHoja(email).then(function (r) {
+        if (ls.get("pendiente") === email) ls.set("pendiente", "");
+        medirLead(email, r);
+        setTimeout(ir, 400);   // deja salir los píxeles antes de cambiar de página
+      }).catch(ir);
+      setTimeout(ir, 4000);
     });
   });
 
-  // ---- Registro pendiente: se manda a la hoja en la página a la que llegó (un intento y un reintento) ----
-  // Con la respuesta de la hoja se miden Meta (Lead) y ChatGPT Ads (lead_created: solo si la hoja confirmó y el correo es nuevo).
-  var pendiente = ls.get("pendiente");
-  if (pendiente) {
-    var avisoReg = null;
-    var registrar = function () {
-      if (avisoReg && avisoReg.parentNode) avisoReg.parentNode.removeChild(avisoReg);
-      avisoReg = null;
-      hoja("registro", pendiente).catch(function () {
-        return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return hoja("registro", pendiente); });
-      }).then(function (respuesta) {
-        if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
-        // Lead de Meta solo para correos nuevos en la hoja (corrección 2026-12-08): si la hoja dice nuevo:false
-        // (el correo ya estaba, p. ej. se registró antes desde otro celular o navegador) no se cuenta otro Lead.
-        var enLista = ("|" + ls.get("leads") + "|").indexOf("|" + pendiente + "|") >= 0;
-        if (!enLista && respuesta && respuesta.nuevo !== false) meta("Lead", { content_name: "Diagnóstico de Rentabilidad" });
-        if (!enLista) marcarLead(pendiente);
-        if (respuesta && respuesta.ok && respuesta.nuevo !== false && !oaiYaEnviado(pendiente)) {
-          if (oai("measure", "lead_created", { type: "customer_action" })) oaiMarcar(pendiente);   // si el píxel falló no se marca como medido
-        }
-      }).catch(function () {   // no se guardó: aviso abajo con botón para reintentar (el correo sigue pendiente)
-        avisoReg = document.createElement("div");
-        avisoReg.className = "aviso-registro"; avisoReg.setAttribute("role", "alert");
-        avisoReg.innerHTML = '<span>No pudimos registrar <b></b>. Revisa tu conexión.</span><button type="button" class="btn btn-glow">Reintentar</button>';
-        avisoReg.querySelector("b").textContent = pendiente;
-        avisoReg.querySelector("button").addEventListener("click", registrar);
-        document.body.appendChild(avisoReg);
+  // ---- Tu enlace de siempre (entrar.html, botón del correo): entra a la plataforma con su correo ----
+  var formAcceso = document.querySelector("[data-acceso]");
+  if (formAcceso) {
+    var correoUrl = "";
+    try { correoUrl = (new URLSearchParams(location.search).get("correo") || "").trim().toLowerCase(); } catch (e) {}
+    var valido = function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); };
+    var directo = valido(correoUrl) ? correoUrl : (valido(correo()) ? correo() : "");
+    if (directo) { if (correoUrl) ls.set("correo", correoUrl); entrarPlataforma(directo); }
+    else {
+      var tit = document.querySelector("[data-acceso-titulo]"); if (tit) tit.textContent = "Entra a tu plataforma";
+      formAcceso.hidden = false;
+      formAcceso.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var em = formAcceso.querySelector("input").value.trim().toLowerCase();
+        if (!valido(em)) return;
+        formAcceso.querySelector("button").disabled = true;
+        ls.set("correo", em); entrarPlataforma(em);
       });
-    };
-    registrar();
+    }
+  }
+
+  // ---- Registro pendiente (la hoja falló al dejar el correo): se reintenta en su siguiente visita ----
+  var pendiente = ls.get("pendiente");
+  if (pendiente && pagina !== "entrar") {
+    registrarHoja(pendiente).then(function (r) {
+      if (ls.get("pendiente") === pendiente) ls.set("pendiente", "");
+      medirLead(pendiente, r);
+    }).catch(function () {});
   }
 })();
