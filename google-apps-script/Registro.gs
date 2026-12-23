@@ -37,11 +37,10 @@ const COLUMNAS = {
 const ACCESO = {
   WHATSAPP: 'https://wa.me/522223288421',   // dudas por WhatsApp
 };
-// ---- Correo gratis: un solo botón al registro en la plataforma (Diagnóstico de Rentabilidad) ----
+// ---- Correo gratis: «Ya tienes tu acceso», un solo botón para entrar siempre a la plataforma (Diagnóstico de Rentabilidad) ----
 // Se manda cada vez que alguien deja su correo; se salta si ese correo lo recibió hace menos de 5 minutos.
-// El botón "Crear mi cuenta" lleva el enlace de registro del curso gratis en la plataforma. Ese enlace lleva una clave:
-// va en Propiedades del script como DIAGNOSTICO_REGISTRO_URL, nunca aquí (este archivo es público en GitHub).
-// Sin esa propiedad el correo no se manda.
+// El botón "Entrar a mi plataforma" lleva a entrar.html?correo=<su correo> del sitio (ver LINK_ACCESO), que la mete a la
+// plataforma. Ya no usa la propiedad DIAGNOSTICO_REGISTRO_URL (se puede dejar o borrar en Propiedades del script).
 const KIT = {
   LINK_SIGUIENTE: 'https://profitaisystem.gerardovilla.mx/sistema.html#niveles',   // botón "Ver los niveles": los 3 niveles
 };
@@ -276,33 +275,32 @@ function pruebaAlta() {
 }
 
 // Manda el acceso gratis (Diagnóstico de Rentabilidad en la plataforma) cada vez que la persona deja su correo.
-// Solo evita duplicados seguidos (menos de 5 minutos, p. ej. doble clic). Devuelve: enviado | reciente | sin_enlace
-const ASUNTO_KIT = 'Regístrate aquí: tu Diagnóstico de Rentabilidad gratis';
+// Solo evita duplicados seguidos (menos de 5 minutos, p. ej. doble clic). Devuelve: enviado | reciente
+const ASUNTO_KIT = 'Ya tienes tu acceso: tu Diagnóstico de Rentabilidad gratis';
+// Tu enlace de siempre: la página entrar.html del sitio mete a la persona a la plataforma con su correo.
+const LINK_ACCESO = 'https://profitaisystem.gerardovilla.mx/entrar.html?correo=';
 function enviarKit(email) {
   const props = PropertiesService.getScriptProperties();
   const clave = 'kit_' + email;
   const ultimo = Date.parse(props.getProperty(clave) || '') || 0;
   if (Date.now() - ultimo < 5 * 60 * 1000) return 'reciente';
-  const registro = props.getProperty('DIAGNOSTICO_REGISTRO_URL');
-  if (!registro) { Logger.log('FALTA: DIAGNOSTICO_REGISTRO_URL en Propiedades del script. No se mandó el correo a ' + email); return 'sin_enlace'; }
-  MailApp.sendEmail({ to: email, name: REMITENTE, replyTo: RESPONDER_A, subject: ASUNTO_KIT, htmlBody: armarKit(registro),
-    body: 'Regístrate aquí con este mismo correo y entra a tu Diagnóstico de Rentabilidad: ' + registro });
+  const acceso = LINK_ACCESO + encodeURIComponent(email);
+  MailApp.sendEmail({ to: email, name: REMITENTE, replyTo: RESPONDER_A, subject: ASUNTO_KIT, htmlBody: armarKit(acceso),
+    body: 'Ya tienes tu acceso a tu Diagnóstico de Rentabilidad. Este es tu enlace para entrar siempre: ' + acceso });
   props.setProperty(clave, new Date().toISOString());
   return 'enviado';
 }
 
-function armarKit(registro) {
+function armarKit(acceso) {
   let html = HtmlService.createHtmlOutputFromFile('Kit').getContent();
   Object.keys(KIT).forEach(function (k) { html = html.replace(new RegExp('{{' + k + '}}', 'g'), KIT[k]); });
-  return html.replace(/{{LINK_REGISTRO}}/g, registro || '#');
+  return html.replace(/{{LINK_ACCESO}}/g, acceso || '#');
 }
 
 // Prueba: te manda el correo gratis a ti (no queda marcado como enviado).
 function pruebaKit() {
   const yo = Session.getActiveUser().getEmail();
-  const registro = PropertiesService.getScriptProperties().getProperty('DIAGNOSTICO_REGISTRO_URL');
-  if (!registro) { Logger.log('FALTA: DIAGNOSTICO_REGISTRO_URL en Propiedades del script.'); return; }
-  MailApp.sendEmail({ to: yo, name: REMITENTE, subject: '[PRUEBA] ' + ASUNTO_KIT, htmlBody: armarKit(registro) });
+  MailApp.sendEmail({ to: yo, name: REMITENTE, subject: '[PRUEBA] ' + ASUNTO_KIT, htmlBody: armarKit(LINK_ACCESO + encodeURIComponent(yo)) });
   Logger.log('Correo gratis enviado a ' + yo);
 }
 
